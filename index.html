@@ -93,10 +93,10 @@ const K='fils.v1';
 const E={'Food & dining':'🍽️','Groceries':'🛒','Transport':'🚗','Bills':'💡','Shopping':'🛍️','Health':'💊','Income':'💰','Transfers':'🔁','Other':'✨'};
 let CATS,SPEND;const sync=()=>{CATS=Object.keys(E);SPEND=CATS.filter(c=>c!=='Income'&&c!=='Transfers')};sync();
 const COL=['#0e9aa7','#d6334a','#c9a24b','#5b6cf0','#1fa971','#e07a3f','#8e5bd6','#3b82c4','#8a94a6'];
-const ACC=['ila','BISB','Cash'];
+let ACC=[];
 let S={tx:[],rules:{},budgets:{},goals:[]};
-try{const r=JSON.parse(localStorage.getItem(K));if(r&&r.tx)S={tx:r.tx,rules:r.rules||{},budgets:r.budgets||{},goals:r.goals||[],custom:r.custom||[]}}catch(e){}
-S.custom=S.custom||[];S.custom.forEach(c=>E[c.n]=c.e);sync();
+try{const r=JSON.parse(localStorage.getItem(K));if(r&&r.tx)S={tx:r.tx,rules:r.rules||{},budgets:r.budgets||{},goals:r.goals||[],custom:r.custom||[],accounts:r.accounts}}catch(e){}
+S.custom=S.custom||[];S.custom.forEach(c=>E[c.n]=c.e);sync();initAcc();
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -112,11 +112,11 @@ const big=n=>{const [a,b]=fmt(n).split('.');return a+'<span>.'+b+' BHD</span>'};
 
 function parse(text,fb){
   const t=text.replace(/\s+/g,' ').trim();
-  const am=t.match(/BHD\s*([\d,]*\.?\d+)/i);if(!am)return null;
+  const am=t.match(/\b(?:BHD|BD)\s*([\d,]*\.?\d+)/i);if(!am)return null;
   const amount=parseFloat(am[1].replace(/,/g,''));if(!(amount>0))return null;
   let acct=fb;
-  if(/Enquiry|\bila\b/i.test(t))acct='ila';else if(/bisb|Avail Bal|Debit card/i.test(t))acct='BISB';
-  const type=/credited|received|deposit|salary/i.test(t)?'income':'expense';
+  for(const a of S.accounts){if((a.k||'').split(',').map(k=>k.trim()).filter(Boolean).some(k=>new RegExp('(^|[^a-z0-9])'+k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'([^a-z0-9]|$)','i').test(t))){acct=a.n;break}}
+  const type=/credited|received|deposit|salary|refund/i.test(t)?'income':'expense';
   const fawri=/Fawri\+/i.test(t);
   let merchant='Unknown';const mm=t.match(/\bat\s+(.+?)\s+(?:using|on)\b/i);
   if(mm)merchant=mm[1];else if(fawri)merchant=type==='income'?'Fawri+ received':'Fawri+ transfer';else if(type==='income'){const fm=t.match(/from\s+(\S+)/i);merchant=fm?'Credit from '+fm[1]:'Incoming credit'}
@@ -134,7 +134,7 @@ function add(tx){
 function ingest(text){
   let a=0,d=0,u=0,last;
   for(const l of text.split(/\n+/).map(s=>s.trim()).filter(Boolean)){
-    const tx=parse(l,view==='all'||view==='Cash'?'ila':view);
+    const tx=parse(l,view==='all'?ACC[0]:view);
     if(!tx){u++;continue}
     if(add(tx)){a++;last=tx}else d++;
   }
@@ -182,7 +182,7 @@ function setMode(m){openAdd('',m)}
 function openAdd(m,md){
  if(md)mode=md;
  const seg=`<div class='seg'><button data-m='out' class='${mode==='out'?'on':''}' onclick='setMode(this.dataset.m)'>Spending</button><button data-m='in' class='${mode==='in'?'on':''}' onclick='setMode(this.dataset.m)'>Income</button></div>`;
- const acc=`<select id='mac'>${opt(ACC,view==='all'?'ila':view)}</select>`,rec=`<label class='mt'><input id='mr' type='checkbox' style='width:auto'> Repeats every month</label>`;
+ const acc=`<select id='mac'>${opt(ACC,view==='all'?ACC[0]:view)}</select>`,rec=`<label class='mt'><input id='mr' type='checkbox' style='width:auto'> Repeats every month</label>`;
  if(mode==='in'){openS(`<h2>Add income</h2>${seg}<input class='amt' id='ma' type='number' step='0.001' inputmode='decimal' placeholder='0.000'><div class='g2'><input id='mm' placeholder='Source, e.g. Salary'>${acc}</div>${rec}<button class='pri' style='width:100%;padding:13px' onclick='manual()'>Add income</button>`);return}
  openS(`<h2>Add spending</h2>${seg}<button class='pri' style='width:100%;padding:13px' onclick='clip()'>Paste from clipboard</button><div class='msg' id='sm'>${esc(m||'Copy a bank or BenefitPay message first, then tap above.')}</div><textarea id='pt' placeholder='Or paste messages here, one per line'></textarea><button onclick='readBox()'>Read messages</button><h2 style='margin-top:18px'>Add by hand</h2><input class='amt' id='ma' type='number' step='0.001' inputmode='decimal' placeholder='0.000'><input id='mm' placeholder='Merchant' style='width:100%'><div class='cg'>${SPEND.map(c=>`<button data-c='${esc(c)}' class='${c===pc?'on':''}' onclick='pickCat(this.dataset.c)'><span>${E[c]}</span>${esc(c.split(' ')[0])}</button>`).join('')}<button onclick='openCats()'><span>＋</span>New</button></div><div class='g2'>${acc}<select id='mt'><option value='expense'>Spend</option><option value='transfer'>Own transfer</option></select></div>${rec}<button class='pri' style='width:100%;padding:13px;margin-top:6px' onclick='manual()'>Add spending</button>`);
 }
@@ -195,7 +195,7 @@ function openAddOld(m){
   <h2 style="margin-top:18px">Add by hand</h2>
   <div class="g2"><input id="ma" type="number" step="0.001" inputmode="decimal" placeholder="Amount (BHD)"><input id="mm" placeholder="Merchant">
   <select id="mc">${opt(CATS,'Other')}</select><select id="mt"><option value="expense">Spend</option><option value="income">Income</option><option value="transfer">Own transfer</option></select>
-  <select id="mac">${opt(ACC,view==='all'?'ila':view)}</select><button class="pri" onclick="manual()">Add</button></div>`);
+  <select id="mac">${opt(ACC,view==='all'?ACC[0]:view)}</select><button class="pri" onclick="manual()">Add</button></div>`);
 }
 function openEdit(id){
   const t=S.tx.find(x=>x.id===id);if(!t)return;
@@ -254,7 +254,7 @@ function home(L,M){
   if(use)h+=`<div class="pb${sp>B?' warn':''}"><i style="width:${Math.min(100,sp/B*100)}%"></i></div><div class="hrow" style="margin-top:8px"><small>${sp>B?fmt(sp-B)+' over budget':fmt(B-sp)+' left of '+fmt(B)}</small></div>`;
   h+=`<div class="hrow"><div><small>Net this month</small><b>${fmt(inc-sp)} BHD</b></div></div></section>`;
   if(!L.length)return h+`<div class="card empty"><div style="font-size:38px">🪙</div><h2>Nothing here yet</h2><p>Copy a bank alert and paste it in to see where your money goes.</p><button class="pri" onclick="openAdd()">Add spending</button></div>`;
-  if(view==='all')h+=`<div class="acs">`+ACC.map(a=>{const l=M.filter(x=>x.acct===a);return l.length?`<div><small class="mut">${a}</small><b class="out">−${fmt(sum(l,'expense'))}</b><b class="in">+${fmt(sum(l,'income'))}</b></div>`:''}).join('')+`</div>`;
+  if(view==='all')h+=`<div class="acs">`+ACC.map(a=>{const l=M.filter(x=>x.acct===a);return l.length?`<div><small class="mut">${esc(a)}</small><b class="out">−${fmt(sum(l,'expense'))}</b><b class="in">+${fmt(sum(l,'income'))}</b></div>`:''}).join('')+`</div>`;
   const g={};L.filter(x=>x.type==='expense').forEach(x=>g[x.category]=(g[x.category]||0)+x.amount);
   const ge=Object.entries(g).sort((a,b)=>b[1]-a[1]);
   if(ge.length)h+=`<div class="card"><h2>Where it went</h2><div class="dn">${donut(ge,sp)}<div class="lg">`+ge.slice(0,6).map(([c,v])=>`<div><span><i style="background:${COL[CATS.indexOf(c)%COL.length]}"></i>${esc(c)}</span><b>${Math.round(v/sp*100)}%</b></div>`).join('')+`</div></div></div>`;
@@ -317,6 +317,35 @@ function delCat(n){
 function openCats(){
  openS(`<h2>Categories</h2><div class='g2'><input id='ce' placeholder='Emoji' maxlength='4' aria-label='Emoji'><input id='cn' placeholder='Name' aria-label='Category name'></div><button class='pri' style='width:100%;margin-top:8px' onclick='addCat()'>Add category</button><div style='margin-top:12px'>${S.custom.length?S.custom.map(c=>`<div class='mt'><span class='ic' style='width:34px;height:34px'>${esc(c.e)}</span><b class='b'>${esc(c.n)}</b><button data-n='${esc(c.n)}' onclick='delCat(this.dataset.n)' aria-label='Delete category'>✕</button></div>`).join(''):`<div class='msg'>Your own categories will show here. The built-in ones can’t be removed. Deleting one of yours moves its transactions to Other.</div>`}</div><button style='width:100%;margin-top:8px' onclick='closeS()'>Done</button>`);
 }
+function initAcc(){
+ if(!Array.isArray(S.accounts)||!S.accounts.length)S.accounts=[{n:'ila',k:'ila, enquiry, 17123456'},{n:'BISB',k:'bisb, avail bal, debit card, 17515151'},{n:'Cash',k:''}];
+ S.tx.forEach(x=>{if(!S.accounts.some(a=>a.n===x.acct))S.accounts.push({n:x.acct,k:''})});
+ ACC=S.accounts.map(a=>a.n);
+}
+function openAccs(){
+ openS(`<h2>Banks &amp; sources</h2><div class='msg'>Add any bank, wallet or cash source. “Match words” are phrases that appear in that bank’s alerts (its name or sender), separated by commas, so pasted messages go to the right account.</div>`+S.accounts.map((a,i)=>`<div class='card' style='padding:10px;margin-bottom:8px'><div class='g2'><input value='${esc(a.n)}' aria-label='Name' data-i='${i}' onchange='renAcc(this.dataset.i,this.value)'><input value='${esc(a.k||'')}' placeholder='Match words' aria-label='Match words' data-i='${i}' onchange='hintAcc(this.dataset.i,this.value)'></div><button data-i='${i}' onclick='openDelAcc(this.dataset.i)' style='margin-top:6px;width:100%'>Remove</button></div>`).join('')+`<div class='g2'><input id='an' placeholder='New bank or source' aria-label='New bank or source'><input id='ak' placeholder='Match words (optional)' aria-label='Match words'></div><button class='pri' style='width:100%;margin-top:8px' onclick='addAcc()'>Add</button><button style='width:100%;margin-top:8px' onclick='closeS()'>Done</button>`);
+}
+function addAcc(){
+ const n=$('#an').value.trim().slice(0,24);if(!n||ACC.includes(n))return;
+ S.accounts.push({n,k:$('#ak').value.trim()||n.toLowerCase()});save();initAcc();openAccs();r();
+}
+function renAcc(i,v){
+ v=v.trim().slice(0,24);const a=S.accounts[+i];
+ if(!v||(v!==a.n&&ACC.includes(v))){openAccs();return}
+ const old=a.n;a.n=v;S.tx.forEach(x=>{if(x.acct===old)x.acct=v});if(view===old)view=v;
+ save();initAcc();openAccs();r();
+}
+function hintAcc(i,v){S.accounts[+i].k=v.trim();save()}
+function openDelAcc(i){
+ const a=S.accounts[+i],cnt=S.tx.filter(x=>x.acct===a.n).length,others=ACC.filter(x=>x!==a.n);
+ if(!others.length){openS(`<h2>Keep one account</h2><div class='msg'>Add another bank or source before removing this one.</div><button style='width:100%' onclick='openAccs()'>Back</button>`);return}
+ openS(`<h2>Remove ${esc(a.n)}</h2><div class='msg'>${cnt} transaction${cnt===1?'':'s'} use this account. Choose what happens to them.</div><select id='mv' style='width:100%;margin:8px 0'>${others.map(o=>`<option value='${esc(o)}'>Move them to ${esc(o)}</option>`).join('')}<option value=''>Delete them</option></select><div class='g2'><button class='out' data-i='${i}' onclick='delAcc(this.dataset.i)'>Remove account</button><button onclick='openAccs()'>Cancel</button></div>`);
+}
+function delAcc(i){
+ const a=S.accounts[+i],to=$('#mv').value;
+ if(to)S.tx.forEach(x=>{if(x.acct===a.n)x.acct=to});else S.tx=S.tx.filter(x=>x.acct!==a.n);
+ S.accounts.splice(+i,1);if(view===a.n)view='all';save();initAcc();openAccs();r();
+}
 function mlist(n){const o=[];for(let i=n-1;i>=0;i--)o.push(ym(new Date(now.getFullYear(),now.getMonth()-i,1)));return o}
 const mn=k=>new Date(+k.slice(0,4),+k.slice(5)-1,1).toLocaleString('en',{month:'short'});
 function trend(){
@@ -336,7 +365,7 @@ function recur(){
  return `<div class='card'><h2>Recurring</h2>${rows||'<div class="mut">Open a transaction and switch on “Repeats every month” (rent, salary, subscriptions) to track it here.</div>'}</div>`;
 }
 function openData(){
- openS(`<h2>Your data</h2><div class='g2'><button onclick='cp("csv")'>Copy CSV</button><button onclick='cp("sum")'>Copy month summary</button><button onclick='cp("json")'>Copy backup</button><button onclick='openCats()'>Categories</button></div><div class='msg' id='dm'></div><textarea id='dt' placeholder='Paste a backup here to restore'></textarea><button onclick='rst()'>Restore backup</button>`);
+ openS(`<h2>Your data</h2><div class='g2'><button onclick='cp("csv")'>Copy CSV</button><button onclick='cp("sum")'>Copy month summary</button><button onclick='cp("json")'>Copy backup</button><button onclick='openCats()'>Categories</button><button onclick='openAccs()'>Banks &amp; sources</button></div><div class='msg' id='dm'></div><textarea id='dt' placeholder='Paste a backup here to restore'></textarea><button onclick='rst()'>Restore backup</button>`);
 }
 async function cp(k){
  let t;
@@ -345,12 +374,12 @@ async function cp(k){
  else{const L=S.tx.filter(x=>x.date.slice(0,7)===month),g={};L.filter(x=>x.type==='expense').forEach(x=>g[x.category]=(g[x.category]||0)+x.amount);t=`Fils summary ${month}\nSpent ${fmt(sum(L,'expense'))} BHD\nIncome ${fmt(sum(L,'income'))} BHD\nNet ${fmt(sum(L,'income')-sum(L,'expense'))} BHD\n`+Object.entries(g).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`${c}: ${fmt(v)}`).join('\n')}
  try{await navigator.clipboard.writeText(t);$('#dm').textContent='Copied.'}catch(e){$('#dt').value=t;$('#dm').textContent='Select all in the box below and copy.'}
 }
-function rst(){try{const o=JSON.parse($('#dt').value);if(!o||!Array.isArray(o.tx))throw 0;S={tx:o.tx,rules:o.rules||{},budgets:o.budgets||{},goals:o.goals||[],custom:o.custom||[]};S.custom.forEach(c=>E[c.n]=c.e);sync();save();$('#dm').textContent='Restored.';r()}catch(e){$('#dm').textContent='That doesn’t look like a backup.'}}
+function rst(){try{const o=JSON.parse($('#dt').value);if(!o||!Array.isArray(o.tx))throw 0;S={tx:o.tx,rules:o.rules||{},budgets:o.budgets||{},goals:o.goals||[],custom:o.custom||[],accounts:o.accounts};S.custom=S.custom||[];S.custom.forEach(c=>E[c.n]=c.e);sync();initAcc();save();$('#dm').textContent='Restored.';r()}catch(e){$('#dm').textContent='That doesn’t look like a backup.'}}
 function r(){
   const M=S.tx.filter(x=>x.date.slice(0,7)===month),L=view==='all'?M:M.filter(x=>x.acct===view);
   const [y,m]=month.split('-').map(Number);
   let h=`<div class="top"><h1>Fils</h1><div class="mn"><button onclick="openData()" aria-label="Data and export">⋯</button><button onclick="mv(-1)" aria-label="Previous month">‹</button><b>${new Date(y,m-1,1).toLocaleString('en',{month:'short',year:'numeric'})}</b><button onclick="mv(1)" aria-label="Next month">›</button></div></div>`;
-  if(tab==='home'||tab==='act')h+=`<div class="chips">`+['all','ila','BISB','Cash'].map(v=>`<button class="${view===v?'on':''}" onclick="setView('${v}')">${v==='all'?'Overview':v}</button>`).join('')+`</div>`;
+  if(tab==='home'||tab==='act')h+=`<div class="chips">`+['all',...ACC].map(v=>`<button class="${view===v?'on':''}" data-v='${esc(v)}' onclick='setView(this.dataset.v)'>${v==='all'?'Overview':esc(v)}</button>`).join('')+`<button onclick="openAccs()" aria-label="Manage banks and sources">\uff0b Banks</button></div>`;
   h+=tab==='home'?home(L,M):tab==='act'?act(L):tab==='bud'?bud(M.filter(x=>view==='all'||x.acct===view)):goals();
   $('#app').innerHTML=h;if(tab==='act')fl();
   const T=[['home','🏠','Home'],['act','🧾','Activity'],['+'],['bud','📊','Budget'],['goal','🎯','Goals']];
