@@ -1,11 +1,11 @@
 # Fils
 
-A private money tracker for iPhone, built for ila, BISB and BenefitPay in Bahrain. It runs as a Home Screen web app, works offline, and keeps all your data **on your phone only**. There is no account, no server and no tracking. The app makes no network requests apart from loading its own files.
+A private money tracker for iPhone, built for banks and wallets in Bahrain (ila, BISB, BenefitPay and any other bank you add). It runs as a Home Screen web app, works offline, and keeps all your data **on your phone only**. There is no account, no server and no tracking. The app makes no network requests apart from loading its own files.
 
 ## What it does
 
 - Reads pasted bank and BenefitPay SMS alerts and logs them automatically
-- Overview dashboard plus one view each for ila, BISB and Cash
+- Overview dashboard plus one view for each bank or source you track. Add, rename or remove banks yourself
 - Monthly spending, income and net, a category donut, and a day-by-day chart
 - A 6-month comparison and a per-category trend against your budget
 - Budgets per category, savings goals with a monthly target, and recurring items
@@ -68,6 +68,15 @@ In **Activity**, tap any transaction. You can change the merchant, amount, date 
 ### Your own categories
 Open **⋯ → Categories**, the **Categories** button on the Budget tab, or the **＋ New** tile in the Add spending screen. Enter an emoji and a name. Deleting one of your categories moves its transactions to Other.
 
+### Banks and sources
+Fils starts with ila, BISB and Cash, but you can track any bank, wallet or cash source. Open **⋯ → Banks & sources** or tap **＋ Banks** at the end of the account chips.
+- **Add:** enter a name, plus optional **match words**, then tap **Add**.
+- **Match words** are phrases that appear in that bank's alerts, separated by commas. Use the bank's name, or a number the alerts always include, such as its hotline. When you paste a message, Fils files it under the first account whose match words appear in it. Words are matched as whole words, so `ila` will not match "similar". If nothing matches, the message goes to the account you are viewing, or the first account when viewing Overview.
+- **Rename:** edit the name or match words in place. Existing transactions follow the new name.
+- **Remove:** tap **Remove** and choose to move its transactions to another account or delete them. At least one account must remain.
+
+Alerts that show amounts as `BHD` or `BD` are read. Other currencies are not converted.
+
 ### Activity
 Search by merchant and filter by category or type. While a filter or search is active it covers all months.
 
@@ -106,7 +115,7 @@ A Shortcut cannot fill the app directly. Instead it saves every bank alert to a 
 To test it, text yourself a copy of an alert with the `BHD` trigger on and check that it appears in the note. If **Append to Note** is not available, use **Copy to Clipboard** with Shortcut Input instead. That only keeps the latest message, so paste after each alert.
 
 ## Messages it understands
-- Card purchases from ila and BISB
+- Card purchases from ila, BISB and other banks whose alerts show the amount as BHD or BD
 - Fawri+ transfers and payments, sent and received
 - Incoming credits ("Your BHD Ac credited with BHD … received from …")
 
